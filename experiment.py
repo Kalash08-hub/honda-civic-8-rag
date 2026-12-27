@@ -49,13 +49,17 @@ def check_tokens(rows, count, prefix, key):
 
 
 def extract(row, question):
-    sentences = re.split(r"(?<=[.!?])\s+|\n", row["text"])
+    sentences = re.split(r"(?<=[.!?])\s+(?=[А-ЯA-Z])|\n", row["text"])
     if row["id"] == "F01":
         return " ".join(sentences[1:3])
     if row["id"] == "F03":
-        return next(s for s in sentences if "Мигающий" in s)
+        return next(s for s in sentences if "Мигающий" in s).split(" 3.")[0]
     if row["id"] == "F51":
         return next(s for s in sentences if "индикатор VSA мигает" in s)
+    if row["id"] in {"F29", "F06"}:
+        return sentences[1]
+    if row["id"] in {"F30", "F31", "F09", "F04"}:
+        return sentences[2]
     words = set(re.findall(r"\w{4,}", question.lower()))
     return max(sentences, key=lambda s: len(words.intersection(re.findall(r"\w+", s.lower()))) if len(s) > 30 else -1)
 

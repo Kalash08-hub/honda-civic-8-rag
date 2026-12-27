@@ -1,8 +1,6 @@
 name: Civic RAG experiment
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/experiment.yml', 'experiment.py']
 permissions:
   contents: read
 jobs:
