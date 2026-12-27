@@ -1,0 +1,43 @@
+name: Civic RAG experiment
+on:
+  workflow_dispatch:
+  push:
+    paths: ['experiment.py']
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      LLM_API_KEY: ollama
+      LLM_BASE_URL: http://127.0.0.1:11434/v1
+      EMBEDDING_MODEL: bge-m3
+      LLM_MODEL: qwen2.5:3b
+      EMBEDDING_TOKENIZER: BAAI/bge-m3
+      LLM_TOKENIZER: Qwen/Qwen2.5-3B-Instruct
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt tokenizers
+      - run: python -m unittest
+      - name: Run local models on CPU
+        run: |
+          docker run -d --name llm -p 127.0.0.1:11434:11434 -e OLLAMA_CONTEXT_LENGTH=4096 ollama/ollama
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:11434/api/version
+          for model in "$EMBEDDING_MODEL" "$LLM_MODEL"; do
+            curl -fsS --retry 3 http://127.0.0.1:11434/api/pull -d "{\"model\":\"$model\",\"stream\":false}"
+          done
+          docker exec llm ollama list
+          python -u experiment.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: civic-results
+          path: |
+            index.json
+            report.md
+          if-no-files-found: error
