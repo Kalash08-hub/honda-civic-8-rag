@@ -2,7 +2,7 @@ name: Civic RAG experiment
 on:
   workflow_dispatch:
   push:
-    paths: ['experiment.py']
+    paths: ['.github/workflows/experiment.yml', 'experiment.py']
 permissions:
   contents: read
 jobs:
@@ -17,24 +17,26 @@ jobs:
       EMBEDDING_TOKENIZER: BAAI/bge-m3
       LLM_TOKENIZER: Qwen/Qwen2.5-3B-Instruct
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt tokenizers
       - run: python -m unittest
       - name: Run local models on CPU
         run: |
+          trap 'docker logs --tail 15 llm' ERR
           docker run -d --name llm -p 127.0.0.1:11434:11434 -e OLLAMA_CONTEXT_LENGTH=4096 ollama/ollama
-          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:11434/api/version
+          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
           for model in "$EMBEDDING_MODEL" "$LLM_MODEL"; do
             curl -fsS --retry 3 http://127.0.0.1:11434/api/pull -d "{\"model\":\"$model\",\"stream\":false}"
           done
           docker exec llm ollama list
+          rm -f report.md
           python -u experiment.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: civic-results
           path: |

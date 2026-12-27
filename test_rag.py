@@ -51,3 +51,29 @@ class Tests(unittest.TestCase):
         self.assertNotEqual(a.pop("input"), b.pop("input"))
         self.assertEqual(a, b)
         self.assertNotIn("previous_response_id", b)
+
+    def test_comparison(self):
+        import io
+        from contextlib import redirect_stdout
+        from ask import compare
+        client = Mock()
+        client.responses.create.return_value = SimpleNamespace(output_text="Ответ", status="completed", usage=None)
+        top = [(1.0, r) for r in read_corpus()[:3]]
+        with redirect_stdout(io.StringIO()):
+            compare(client, "Что означает VSA?", top)
+        first, second = client.responses.create.call_args_list
+        self.assertEqual(second.kwargs["input"], "Что означает VSA?")
+        for _, row in top:
+            self.assertIn("[" + row["id"] + "] " + row["text"], first.kwargs["input"])
+        self.assertNotIn("previous_response_id", second.kwargs)
+
+    def test_changed_index(self):
+        rows = read_corpus()[:2]
+        index = [dict(r, embedding=[1, 0]) for r in rows]
+        self.assertEqual(check_index(rows, index), 2)
+        index[1]["embedding"] = [1]
+        with self.assertRaises(ValueError):
+            check_index(rows, index)
+        index[1]["text"] = "Другой текст"
+        with self.assertRaises(ValueError):
+            check_index(rows, index)

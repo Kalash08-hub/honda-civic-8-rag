@@ -79,11 +79,17 @@ def build(client, rows):
     return index
 
 
+def settings():
+    # Сравниваем только параметры, влияющие на сохранённые векторы.
+    return {"embedding_model": EMBED, "document_prefix": DOC}
+
+
 def save_index(rows, index):
     temp = Path("index.json.tmp")
     temp.write_text(json.dumps(index, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     check_index(rows, read_json(temp))
     temp.replace("index.json")
+    Path(".index_config.json").write_text(json.dumps(settings()), encoding="utf-8")
     print("Записей в индексе:", len(index))
 
 

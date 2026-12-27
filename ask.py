@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from build_index import (LLM, QUERY, build, check_index, connect, embed,
-                         read_corpus, read_json, save_index)
+                         read_corpus, read_json, save_index, settings)
 
 INSTRUCTION = (
     "Ответь по-русски кратко на вопрос о Honda Civic VIII седан. "
@@ -59,10 +59,18 @@ def compare(client, question, top, count=None):
 def main():
     client = connect()
     rows = read_corpus()
-    if not Path("index.json").exists():
-        save_index(rows, build(client, rows))
-    index = read_json("index.json")
-    check_index(rows, index)
+    config = Path(".index_config.json")
+    # Первый запуск с личным .env не должен использовать чужие векторы.
+    try:
+        index = read_json("index.json")
+        check_index(rows, index)
+        rebuild = read_json(config) != settings()
+    except (FileNotFoundError, KeyError, ValueError):
+        rebuild = True
+    if rebuild:
+        print("Подготовка индекса для вашей модели…")
+        index = build(client, rows)
+        save_index(rows, index)
     while True:
         question = input("Вопрос (Enter для выхода): ").strip()
         if not question:
